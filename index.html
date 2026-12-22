@@ -181,8 +181,8 @@ function compute(){
    teamNow:!i&&g.length>1?sum(g,([m])=>rec.m[m]?.[1]||0):null}}));
  let now=sum(people,x=>x.now),last=sum(people,x=>x.last),duty=DUTY_UNIT;
  S={date,rec,start,end,left:total-passed,people,now,last,duty,q:sum(people,x=>x.q),r:now/duty}}
-/* 主標：先追去年，贏過之後改追責任額 */
-function goal(){return S.now<S.last?['離去年還差',int(S.last-S.now)]:S.now<S.duty?['離單位責任額還差',int(S.duty-S.now)]:['超過單位責任額',int(S.now-S.duty)]}
+/* 主標：離單位目標多少；去年只當刻度參考 */
+function goal(){return S.now<S.duty?['離目標還差',int(S.duty-S.now)]:['超過目標',int(S.now-S.duty)]}
 const timeText=()=>S.rec.t?'更新 '+stamp(S.rec.t):'資料日 '+slash(S.date);
 /* 未達標不會因四捨五入顯示成 100% */
 const share=x=>(x.done?Math.round(100*x.r):Math.min(99,Math.round(100*x.r)))+'%';
@@ -197,7 +197,7 @@ function render(){
  let max=Math.max(S.duty,S.last,S.now,1),at=100*S.last/max,g=goal();
  $('hero').innerHTML='<div class="hero-top"><div><p id="stamp">'+timeText()+'</p><div class="big">'+int(S.now)+'</div></div><div class="count"><div><b>'+fmt(S.q)+'</b>件</div>'+'<div class="tag">'+(S.left?'倒數<b>'+S.left+'</b>天':'期間已結束')+'</div></div></div>'
  +'<div class="track"><i style="width:'+100*Math.max(0,S.now)/max+'%"></i><u style="left:'+at+'%"></u><span style="'+(at>60?'right:'+(100-at)+'%':'left:'+at+'%')+'">去年 '+int(S.last)+'</span></div>'
- +'<div class="ends"><span>'+g[0]+'<b>'+g[1]+'</b></span><span>單位責任額 '+int(S.duty)+'</span></div>';
+ +'<div class="ends"><span>'+g[0]+'<b>'+g[1]+'</b></span><span>單位目標 '+int(S.duty)+' FYC</span></div>';
  $('body').innerHTML=S.people.map(x=>'<tr class="'+(x.lead?'lead':'')+(x.done?' done':'')+(x.none?' zero':'')+'"><td>'+esc(x.n)+'</td><td>'+fmt(x.q)+'</td><td>'+int(x.now)+'</td><td class="m"><span class="meter"><div><i style="width:'+Math.max(0,Math.min(100,100*x.r))+'%"></i></div><span>'+share(x)+'</span></span></td><td>'+(x.done?'<span class="chip">達標</span>':int(x.gap))+'</td><td class="ref'+(x.win&&x.last?' win':'')+'">'+(x.win&&x.last?'✓ ':'')+(x.known?int(x.last):'—')+'</td><td>'+(x.teamNow===null?'':int(x.teamNow))+'</td></tr>').join('');
  $('pStart').value=S.start;$('pEnd').value=S.end;
  $('baseInfo').textContent=Object.keys(db.last).length+' 人，合計 '+int(S.last);
@@ -244,7 +244,7 @@ let parsed=null;
 function preview(){
  parsed=null;$('save').disabled=true;$('save').textContent='更新';$('dayBox').hidden=false;
  let text=$('raw').value,out=[],add=(t,c='')=>out.push('<div class="'+c+'">'+t+'</div>'),show=()=>$('preview').innerHTML=out.join('');
- if(!text.trim()){add('貼上後會先顯示辨識結果，確認無誤再更新。');return show()}
+ if(!text.trim()){add('貼上後會直接更新，有需要確認的地方才會停下來。');return show()}
  let r=readReport(text),who=a=>[...new Set(a.map(x=>x.name))].slice(0,10).map(esc).join('、');
  if(r.kind==='last'){
   $('dayBox').hidden=true;let v=Object.values(r.map),miss=PEOPLE.map(p=>p[0]).filter(n=>!(n in r.map));
@@ -269,21 +269,27 @@ function preview(){
  else if(day<db.period.start||day>db.period.end)add('紀錄日期不在本期 '+slash(db.period.start)+'–'+slash(db.period.end)+'，請修改日期或期間。','err');
  else{
   if(before){fyc<old?add('比 '+md(before)+' 的累計少 '+int(old-fyc)+'。請確認貼的是整期累計，不是只有當天。','warn'):add('較 '+md(before)+' 增加 '+int(fyc-old)+' FYC')}
+  let same=db.days[day]?sum(Object.values(db.days[day].m),a=>a[1]):0;
+  if(fyc<same)add('比 '+md(day)+' 已存的累計少 '+int(same-fyc)+'。請確認貼的是整期累計。','warn');
+  r.check=out.some(x=>x.startsWith('<div class="warn"'));
   parsed=r;$('save').disabled=false;$('save').textContent=db.days[day]?'覆蓋 '+md(day)+' 紀錄':'更新到 '+md(day)}
  show()}
+let dayPicked=false;
+function autoSave(){if(parsed&&parsed.kind==='now'&&!parsed.check)$('save').click()}
 function autoDay(){
+ if(dayPicked)return;
  let r=$('raw').value.trim()?readReport($('raw').value):null,{start,end}=db.period,t=today(),d=t<start?start:t>end?end:t;
  if(r&&r.kind==='now'&&r.latest>d)d=r.latest;$('day').value=d}
-function openEntry(text=''){$('raw').value=text;autoDay();$('entry').showModal();preview();text?$('save').focus():$('raw').focus()}
+function openEntry(text=''){$('raw').value=text;dayPicked=false;autoDay();$('entry').showModal();preview();if(text){$('save').focus();autoSave()}else $('raw').focus()}
 $('btnPaste').onclick=()=>openEntry();
-$('raw').oninput=()=>{autoDay();preview()};$('day').onchange=preview;
+$('raw').oninput=e=>{autoDay();preview();if(e.inputType==='insertFromPaste')autoSave()};$('day').onchange=()=>{dayPicked=true;preview()};
 document.addEventListener('paste',e=>{if(!roster||document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;let t=e.clipboardData.getData('text');if(t.trim()){e.preventDefault();openEntry(t)}});
 $('save').onclick=()=>{
  preview();if(!parsed)return;let p=parsed;
  if(p.kind==='last'){if(persist({...db,last:p.map})){$('entry').close();render();toast('去年參考值已更新，合計 '+int(sum(Object.values(p.map),x=>x)))}return}
  let day=$('day').value;
  if(persist({...db,days:{...db.days,[day]:{m:p.map,d:p.daily,t:Date.now()}}})){selected=day;$('entry').close();render();
-  openOutput()}};
+  toast('已更新到 '+md(day)+'：'+fmt(S.q)+' 件，FYC '+int(S.now))}};
 
 /* ───── 設定與備份 ───── */
 $('openManage').onclick=()=>$('manage').showModal();
@@ -306,7 +312,7 @@ $('restore').onchange=async()=>{
   if(persist({v:2,days:{...keep,...x.days},period:x.period||db.period,last:x.last||db.last})){selected='';render();if($('manage').open)$('manage').close();toast('資料已匯入')}
  }catch{if(before)setRoster(before);alert(before?'資料檔格式錯誤，請選擇由戰情室下載的 JSON。':'請選擇名單資料檔（JSON）。')}finally{$('restore').value=''}};
 /* 名單以 AES-GCM 加密內建，密碼不在程式內。解開後存在這個瀏覽器，之後不用再輸入 */
-const LOCKED={"n":600000,"salt":"p95QxjTalMcuTWdbRMw+4Q==","iv":"76ciXr1OMbcMHm5R","data":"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"};
+const LOCKED={"n":600000,"salt":"pAd46/ljp4Rg1NIenEWS7A==","iv":"2hEgLNRaq+DaziFT","data":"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"};
 $('unlock').onsubmit=async e=>{e.preventDefault();$('unlockMsg').textContent='';$('unlockBtn').disabled=true;
  try{
   let raw;
@@ -340,7 +346,7 @@ function drawPoster(){
  let max=Math.max(S.duty,S.last,S.now,1),bw=R-M,lx=M+bw*S.last/max,label='去年 '+int(S.last);
  c.font='600 36px '+ZH;let lw=c.measureText(label).width;txt(label,Math.max(M,Math.min(R-lw,lx-2)),424,36);
  pill(M,460,bw,54,'#fff');pill(M,460,bw*Math.max(0,S.now)/max,54,C.aqua);rect(lx-2,440,4,86,C.ink);
- let g=goal(),gw=txt(g[0],M,584,36);txt(g[1],M+gw+14,586,56,C.ink,'left',true);txt('單位責任額 '+int(S.duty),R,584,36,C.ink,'right');
+ let g=goal(),gw=txt(g[0],M,584,36);txt(g[1],M+gw+14,586,56,C.ink,'left',true);txt('單位目標 '+int(S.duty)+' FYC',R,584,36,C.ink,'right');
  /* 欄位右緣 */
  const X={q:238,fyc:398,bar:422,barW:94,pct:600,gap:730,last:882,team:R};
  rect(0,TOP-64,W,64,C.aqua);[['姓名',M,'left'],['件數',X.q,'right'],['FYC',X.fyc,'right'],['達成',X.bar,'left'],['還差',X.gap,'right'],['去年',X.last,'right'],['TEAM',X.team,'right']].forEach(([t,x,a])=>txt(t,x,TOP-21,29,C.ink,a));

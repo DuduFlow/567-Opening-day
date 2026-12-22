@@ -5,7 +5,8 @@
 ## 使用
 1. 開啟 `index.html`，第一次輸入密碼。
 2. 按 ⌘V（Windows 按 Ctrl+V）貼上本期完整累計報表。
-3. 核對後按「更新」，再按「複製圖片」貼到群組。
+3. 會直接更新並回到主畫面；有疑問的資料才會停下來請你確認。
+4. 要貼群組時按「群組圖片」，要表格時按「匯出 Excel」。
 
 ## 發布成網頁
 Settings → Pages → Deploy from a branch → 選 `main` 和 `/ (root)` → Save。
