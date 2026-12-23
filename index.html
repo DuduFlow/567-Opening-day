@@ -60,7 +60,7 @@ textarea{width:100%;height:130px;resize:vertical;margin:10px 0;font-size:12px}
 #preview b{font-size:16px}#preview div+div{margin-top:5px}#preview .warn{color:#8a4b12}#preview .err{color:var(--danger);font-weight:600}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:13px 20px;border-radius:8px;display:none;z-index:9;max-width:92%}
 @media(max-width:700px){
- .acts{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.acts .primary{grid-column:1/3;order:-1}
+ .acts{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.acts .primary{grid-column:1/3;order:-1}#dates{grid-column:1/3}
  .hero .wrap{padding:22px 0}.hero-top{align-items:flex-start}.count{font-size:15px}.track{height:24px}.ends{font-size:13px}.ends b{font-size:20px}
  .board{width:100%;border:0;margin-top:0}th,td{padding:8px 4px}td{font-size:14px}th{font-size:12px}
  th:first-child,td:first-child{padding-left:18px;font-size:14px}tr.lead td:first-child{padding-left:10px;font-size:14px}th:last-child,td:last-child{padding-right:10px}
@@ -76,7 +76,8 @@ textarea{width:100%;height:130px;resize:vertical;margin:10px 0;font-size:12px}
   <button id="openManage">設定與備份</button>
   <button id="btnExcel">匯出 Excel</button>
   <button id="btnOutput">群組圖片</button>
-  <button id="btnPaste" class="primary">貼上報表</button>
+  <button id="btnPaste">貼上報表</button>
+  <button id="btnRead" class="primary">讀取 Excel</button><input type="file" id="xlsx" hidden accept=".xlsx">
  </div>
 </div></div>
 <section id="welcome" class="wrap" style="padding:80px 0;text-align:center" hidden><h1>富占開門紅</h1><form id="unlock" class="row" style="justify-content:center;margin:24px 0 10px"><input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入密碼" aria-label="密碼" required><button class="primary" id="unlockBtn">開啟</button></form><p id="unlockMsg" role="alert" style="color:var(--danger);min-height:24px"></p><button class="close muted" id="firstImport" style="font-size:13px;font-weight:400">匯入備份檔</button></section>
@@ -101,6 +102,9 @@ textarea{width:100%;height:130px;resize:vertical;margin:10px 0;font-size:12px}
  <h3>開門紅期間</h3>
  <div class="row"><input type="date" id="pStart" aria-label="開始日"> 至 <input type="date" id="pEnd" aria-label="截止日"><button class="primary" id="savePeriod">儲存期間</button></div>
  <p class="muted">倒數天數和每天需要的業績依這段期間計算。期間外的案件不計入。</p>
+ <h3>Excel 檔案</h3>
+ <div class="row"><span id="fileInfo">尚未選擇</span><button class="push" id="changeFile">更換檔案</button></div>
+ <p class="muted">Excel 存檔後回到這個網頁，就會讀取最新內容。</p>
  <h3>去年參考值</h3><p id="baseInfo"></p>
  <p class="muted">要更換時，把「單位、姓名、職稱、工作月、核實」名單貼到「貼上報表」即可。</p>
  <h3>紀錄與備份</h3><p id="histInfo"></p>
@@ -191,7 +195,7 @@ const rocYear=()=>+S.end.slice(0,4)-1911;
 
 /* ───── 畫面 ───── */
 function render(){
- let ready=!!roster;for(let id of ['btnPaste','btnOutput','btnExcel'])$(id).disabled=!ready;$('hero').parentNode.hidden=document.querySelector('.board').hidden=!ready;$('welcome').hidden=ready;if(!ready)return;
+ let ready=!!roster;for(let id of ['btnRead','btnPaste','btnOutput','btnExcel'])$(id).disabled=!ready;$('hero').parentNode.hidden=document.querySelector('.board').hidden=!ready;$('welcome').hidden=ready;if(!ready)return;
  let list=Object.keys(db.days).sort().reverse();if(!db.days[selected])selected=list[0]||'';
  compute();
  $('dates').innerHTML=list.map(x=>'<option value="'+x+'">'+slash(x)+'</option>').join('')||'<option value="">尚無紀錄</option>';$('dates').value=selected;
@@ -279,17 +283,18 @@ let dayPicked=false;
 function autoSave(){if(parsed&&parsed.kind==='now'&&!parsed.check)$('save').click()}
 function autoDay(){
  if(dayPicked)return;
- let r=$('raw').value.trim()?readReport($('raw').value):null,{start,end}=db.period,t=today(),d=t<start?start:t>end?end:t;
+ let r=$('raw').value.trim()?readReport($('raw').value):null,{start,end}=db.period,t=from?iso(new Date(from.t)):today(),d=t<start?start:t>end?end:t;
  if(r&&r.kind==='now'&&r.latest>d)d=r.latest;$('day').value=d}
-function openEntry(text=''){$('raw').value=text;dayPicked=false;autoDay();$('entry').showModal();preview();if(text){$('save').focus();autoSave()}else $('raw').focus()}
+let from=null;
+function openEntry(text='',source=null){from=source;$('raw').value=text;dayPicked=false;autoDay();$('entry').showModal();preview();if(text){$('save').focus();autoSave()}else $('raw').focus()}
 $('btnPaste').onclick=()=>openEntry();
-$('raw').oninput=e=>{autoDay();preview();if(e.inputType==='insertFromPaste')autoSave()};$('day').onchange=()=>{dayPicked=true;preview()};
+$('raw').oninput=e=>{from=null;autoDay();preview();if(e.inputType==='insertFromPaste')autoSave()};$('day').onchange=()=>{dayPicked=true;preview()};
 document.addEventListener('paste',e=>{if(!roster||document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;let t=e.clipboardData.getData('text');if(t.trim()){e.preventDefault();openEntry(t)}});
 $('save').onclick=()=>{
  preview();if(!parsed)return;let p=parsed;
  if(p.kind==='last'){if(persist({...db,last:p.map})){$('entry').close();render();toast('去年參考值已更新，合計 '+int(sum(Object.values(p.map),x=>x)))}return}
  let day=$('day').value;
- if(persist({...db,days:{...db.days,[day]:{m:p.map,d:p.daily,t:Date.now()}}})){selected=day;$('entry').close();render();
+ if(persist({...db,days:{...db.days,[day]:{m:p.map,d:p.daily,t:from?.t||Date.now()}}})){selected=day;$('entry').close();render();
   toast('已更新 '+stamp(S.rec.t)+'：'+fmt(S.q)+' 件，FYC '+int(S.now))}};
 
 /* ───── 設定與備份 ───── */
@@ -315,7 +320,7 @@ $('restore').onchange=async()=>{
   if(persist({v:2,days:{...keep,...x.days},period:x.period||db.period,last:x.last||db.last})){selected='';render();if($('manage').open)$('manage').close();toast('資料已匯入')}
  }catch{if(before)setRoster(before);alert(before?'資料檔格式錯誤，請選擇由戰情室下載的 JSON。':'請選擇名單資料檔（JSON）。')}finally{$('restore').value=''}};
 /* 名單以 AES-GCM 加密內建，密碼不在程式內。解開後存在這個瀏覽器，之後不用再輸入 */
-const LOCKED={"n":600000,"salt":"hWa4xi3G6oGRFTnvCSVgqg==","iv":"JZPae3hVphO/oywH","data":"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"};
+const LOCKED={"n":600000,"salt":"LBcxjI+k35Z14crxlbLaXg==","iv":"XjaqfqdA5BFC9wcJ","data":"qzXDQLLATiMjwBe+gK4MDOqv2C06gioqvQzpYIjEjt+huv2s6fImNN3+WGp0bs5KZvcMD58AhAT3h5GB3r/A4JeT6SQEgQoEtp5af3s+vVnlKvWSKkjymW2J0YHXVoDP2aMjuVVC/zgxpnj5jb2cW+Lt+7J/g0HerEWxPe3E0N/XQi7Aws70ua7a06WT9NUGuIcDcGFrANIKKBD1Z3j1iGmzImCQFUGl6/c9/G9sTPJBhdtu+ot+pV2z7jfC1ceDAwxm6QWqmdGyk9Ftk53JEZEDfQFYpGfAg4XxPvbPHL7j98ZV26KDrflCG1aecNO/UuKntAkAW1gskMqXyN0a84E5PZs8i/Z6eywgsdKjTJvBoatPXpmAxZ30hF9BdzEL8d6Y0yhgfQjGoWsvw90X6eTAQxnXSjXxOb9P+F5fLQPjkAICLcEmp+Mc71COK6Y9QM+PjJjSC/VwksQJUwgOeCBfrbP9wqeA9H+OmWPl1h8CNyL8+dsDl/GBYBz2BIr1RUoVpkXemo1Qyhv0TYM/L/ivM6yYwdYhSXALSeDVuP3Q4HRQMxrNb3no7VwN9lJnNvJWXrjvyZ2Rc028/MXYboO0Ic8LAP8mCUZYadUWDTivJTDQa78wva7kUaoGJtUHpSg5kDyHXaCnn5/heHRnhCPQVP0aJ9q4yHO13STqRLkSwtG7Mao+/NqaZgJm69kZ2BK/5KCDpLPbgjZMIFkW2IYUjj6xbnKQ2tkuORwbUaj5jHLWwqZIbkHy1ToIceM8ixJkh30mlUF8Wt7SLlb9bU6R8rjalto082hPUkWKNDQS6MHMXqOVEc/cTf10jnn6BHGFc8RMKVkvzGGStBC3ICGiWcn6YfguhKo45zkFYraMqx9XhvmgrhaJRJujuGq+BRoyKO0TowUyQ2ZQin1cFQ2Sck264sgFkDWyTU6GXV4lxaTjX56LMFFCBkwUUa0wy3OCW3y/lrQGk6Wb7oIDraclaHkjKMyEp0vzR5sRUFwD/fT/XO0HXAstP11XM5sYJsT0XO02HV0VT/k7PwZ9aEwJljGd17D9bsjsY0ogGtw+ug7LPFoFnl39QN3nw8MFKktOe2uEMcH1IJa65QB6cR3Epa+Iupw6y0JnL4AYnjoZblIwE4uN4Bn0PGIz0QEKvDYBKZFc8KickwKjyYD8yfJW7JcllXVGEW1la3MeOw9jkceNyYxEE+RobJaKYfmRCRzfbm0h6L2aIExVbORMcumA7m722eQpYqXobE4RmJPGz8fiS26WmxGRgEkpmXY3YPcFVRlBEFYcowySvdEeKjMUvasVFO9J42Wd2A7wvZGqAsv4/q1E0TdFOTNFEaUbftvr+4zId0jRP8arxzvK+liRXZJZ5uXgppkFYu9vQyoCRjpnlmxBu1mdMuFW/aQvTJDhqpfY9yPgSQAfqmS+fcavArLh7rt+dVuXlA9SV5GagO8EXEc57bKC5xZDQRlLlKBE+j5ZBUqaHn2GP2cOKWA+Brp4vdeD4uwv9FydlUJc0pcqJPDpZ50W9tczh5K1gfGrCHdZDb6qd1bAg63KJzzKytkyvecNgiGXlpSbVPna86MrJ3uN/TsYJF5sQi2+B41vRlNthkUodxsfVvb+Qeef+shsh1CeoosJKbkyO2ixEMBmRwoveTjvXo5rf0SaRsuZ6forR2ufFkCzoDiXsyu2Cp63romFp5UgJp7ZqDA1/L1ZwpDJ2rHeWz8uHTzZfea++92SpWcLsUpS4S3j6helR7Nd1nMh/JW4AaWplmeTUX4o8xG+rbx/bN+dQG5cbRiSVRS9MD4xfVKvAgKDWQ93E7wiZnmYnW/hPyxvOymlovAZehaW/JUVR2Nh+9vg4EdpgDskC9QN3rd5TsYLz9d+YheIxVwrZcmoFVrLAPX/3osxef6U+Z2+BHGcFek/U8VFqT9N8zJPGu2IUzyR0ys56t9holXI01UjwF4OMpum/U+NuMe2IdrUIpwyG1cPm3BKsKPCgJJEQLQXs2sm+UFPl3wpphCPsS1/bfwOH516pUWW4q2rP8sY0ck9ZW4ofbityjdfQR9+T7bF1GD5jr8i9fF/rVJfAtyoHVah7GzvDr1lRMIGEn998FCfRWUYbUXu2q2nQ5NTiP0wMpEYd80JgnME4tkErsQlneLSE+gc54Bg3WVNjMeejyweuDRyI9+M5LHN0ncs24XIDPbBynVdmHb3KBLZD1CP2HmkIrAYLAW9P85FXx0pYvFOrlUwntoLLn1MzeEf6q9XV/ePjsW5ZPQh5jx4IiVT+eWCygsY9YWI861bX7fWTgBZc00TOKxk1IHG+hU2FaN6t5Q1LMIHciT/h1WNRpIDA+JSxvSteS8qWlhbBBzR/sr6NsPAFbQMC84o3TyoFUplXVe7NFjo1cUih7YZMLwVa2oVXVLvt0zsJEMK+JUYWjBojNr97nbJqxxJAUTq6F/i2m1QrsYArokzSGvvpmaGhv2gHAP/dZI946F8Ah9stWyap5yJ4Ivf7rjH4alU5Xy2oUy5TNEk9Z+NeAIXRHToPrIQ3HVIIsWP13136GMAZ+/2Mo7XuuVXiEhd5YUo0d+TdHGVjcLaTIUtW9bpg/vNqOVVzRiRzW+rFMCgaEli17fFEeHTj01ChdbbFMJxSlzEuLhLwhShDmqZBDl7alMXErTgX237fq7ulXR2f0WjG9Kp3Az4nvwkC4uO9IhUSoTSGOylpvLfkdw0zW/Iuz5bICIWZC7V7GNeUEn/mW2ys8tYhKHOpyoUIRx1tYonTff0faD/5KrHP5+eT4zybXJRYP2a3dBZGA2Z5473ZK4a8EbZpmJ5o0q+FflrKTCOy2Ikfifvfykx3BbE3r3KL8wzN9J36koLQXhqvUz9pdV3TEYHMtnNr0EgpzQZBYd6wvd16btH9N4/p1TInOqK5T4gB0TlWpf+OeN9adgwBpHkGmLzyW5Crj36M5cccb+UKJn6S/arzT0fwmQkKhHMi+OqNoPhOCQYmzGxizwuzDPe5hrBtQL86WQ0JMpOnU2iBExrRqGJxY0lDNsAOO6qmGNMikxniIWvaoWzmhz3mK+xbOkxs+KWHMCiwhLROWSsLh+eZovBEO/EubirIj3+bRRWQ7mqs/8coBMTuFmz3ewWlMY8Os9XMP7bsXZEz/6iC3npVdkWszlc8mG2kWlfSjHUfjPtPPCYvy0N8QrnIERoUOsh/p4WSnxeP7xZFw3irOwCjUOF/pZrr+Kbxcp+HRi8sJo5WcZo7J1kodvOfyJ3Ny5O5byKYO+Ipz7NPmXfe99tdNpUS5zM/gS04lgCs3YSf1OgoDWLt0XvVSculkWkVj4GLyC1P5yyFqetzSJmD9dv5QT1X4I="};
 $('unlock').onsubmit=async e=>{e.preventDefault();$('unlockMsg').textContent='';$('unlockBtn').disabled=true;
  try{
   let raw;
@@ -403,7 +408,95 @@ function excelBlob(){
  return zip(files)}
 $('btnExcel').onclick=()=>download(excelBlob(),'富占開門紅-'+fileTime()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-render();
+/* ───── 讀取 Excel ───── */
+/* 解壓縮 xlsx 並取出儲存格，全部在瀏覽器內完成 */
+async function readXlsx(file){
+ let buf=await file.arrayBuffer(),v=new DataView(buf),b=new Uint8Array(buf),dec=new TextDecoder(),end=b.length-22,files={};
+ while(end>=0&&v.getUint32(end,true)!==0x06054b50)end--;
+ if(end<0)throw Error('不是 .xlsx 檔，請在 Excel 另存為 .xlsx。');
+ for(let i=0,p=v.getUint32(end+16,true),n=v.getUint16(end+10,true);i<n;i++){
+  let len=v.getUint16(p+28,true);files[dec.decode(b.subarray(p+46,p+46+len))]={how:v.getUint16(p+10,true),size:v.getUint32(p+20,true),at:v.getUint32(p+42,true)};
+  p+=46+len+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
+ let xml=async name=>{
+  let f=files[name];if(!f)return null;
+  let at=f.at+30+v.getUint16(f.at+26,true)+v.getUint16(f.at+28,true),data=new Blob([b.subarray(at,at+f.size)]);
+  if(f.how)data=await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+  return new DOMParser().parseFromString(await data.text(),'application/xml')};
+ let all=(x,t)=>[...x.getElementsByTagNameNS('*',t)],text=x=>all(x,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
+ let book=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');if(!book||!rels)throw Error('不是 .xlsx 檔，請在 Excel 另存為 .xlsx。');
+ let sst=await xml('xl/sharedStrings.xml'),strings=sst?all(sst,'si').map(text):[];
+ let paths=Object.fromEntries(all(rels,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+ let sheets=all(book,'sheet').map(s=>[s.getAttribute('name'),paths[[...s.attributes].find(a=>a.localName==='id'&&a.prefix)?.value]||'']);
+ sheets.sort((a,b)=>(b[0]==='貼上報表')-(a[0]==='貼上報表'));
+ for(let [,path] of sheets){
+  let doc=await xml(path.startsWith('/')?path.slice(1):'xl/'+path);if(!doc)continue;
+  let rows=[];
+  for(let c of all(doc,'c')){
+   let m=(c.getAttribute('r')||'').match(/^([A-Z]+)(\d+)$/);if(!m)continue;
+   let col=[...m[1]].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)-1,type=c.getAttribute('t'),val=all(c,'v')[0]?.textContent??'';
+   if(col>40)continue;
+   if(type==='s')val=strings[+val]??'';else if(type==='inlineStr')val=text(c);else if(val!==''&&(!type||type==='n')&&Number.isFinite(+val))val=+val;
+   if(val!=='')(rows[m[2]-1]??=[])[col]=val}
+  let out=sheetText(rows);if(out!==null)return out}
+ throw Error('找不到「上傳日期、件數、FYC、案件編號、歸計業務員姓名」這列標題，請確認標題列還在。')}
+/* 每列轉成 12 欄文字；行號和 Excel 列號相同，方便回頭找 */
+function sheetText(rows){
+ let top=-1,col;
+ for(let i=0;i<rows.length&&top<0;i++){
+  let r=Array.from(rows[i]||[],x=>String(x??'').normalize('NFKC').trim()),found={};
+  for(let k in HEAD)found[k]=r.findIndex(x=>HEAD[k].test(x));
+  if(Object.values(found).every(x=>x>=0)){top=i;col=found}}
+ if(top<0)return null;
+ let clean=x=>String(x??'').replace(/\s+/g,' ').trim();
+ return Array.from({length:rows.length},(_,i)=>{
+  let r=rows[i]||[];if(i<=top)return '';
+  /* 整列被貼進同一格 */
+  let one=r.slice(0,12).filter(x=>x!=null&&clean(x)!=='');if(one.length===1&&typeof r[0]==='string'&&/\d{2,4}[\/.-]\d{1,2}[\/.-]\d{1,2}/.test(r[0]))return r[0].replace(/[\r\n]+/g,' ');
+  let a=Array(12).fill('-'),any=false;
+  for(let k in COLS){
+   let x=r[col[k]];if(x==null||clean(x)==='')continue;any=true;
+   if(k==='date'&&typeof x==='number')x=x>20000&&x<80000?new Date(Math.round((x-25569)*864e5)).toISOString().slice(0,10):x;
+   a[COLS[k]]=clean(x)}
+  return any?a.join('\t'):''}).join('\n')}
+
+/* 記住檔案位置，存檔後回到網頁就會重新讀取 */
+const FILE_DB='fuzhan.kmh.file';
+let fileSeen=0,fileBusy=false;
+function fileStore(value){return new Promise((ok,no)=>{let q=indexedDB.open(FILE_DB,1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>no(q.error);
+ q.onsuccess=()=>{let d=q.result,tx=d.transaction('f',value===undefined?'readonly':'readwrite'),s=tx.objectStore('f'),r=value===undefined?s.get('h'):value===null?s.delete('h'):s.put(value,'h');tx.oncomplete=()=>{d.close();ok(r.result)};tx.onerror=()=>{d.close();no(tx.error)}}})}
+async function loadExcel(file,auto=false){
+ if(auto&&(file.lastModified===fileSeen||Object.values(db.days).some(r=>r.t>=file.lastModified)))return;
+ if(file.size>3e7)throw Error('檔案太大，請確認選到的是業績貼上表。');
+ let text=await readXlsx(file);if(auto&&document.querySelector('dialog[open]'))return;
+ fileSeen=file.lastModified;openEntry(text,{t:file.lastModified,name:file.name})}
+/* Excel 存檔的瞬間可能讀不到，稍等再試一次 */
+async function fromHandle(h,auto){try{await loadExcel(await h.getFile(),auto)}catch(e){if(e.name==='NotFoundError')throw e;await new Promise(r=>setTimeout(r,900));await loadExcel(await h.getFile(),auto)}}
+async function pickExcel(){
+ if(!window.showOpenFilePicker)return $('xlsx').click();
+ let h;try{[h]=await showOpenFilePicker({types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]})}catch(e){if(e.name==='AbortError')return;return $('xlsx').click()}
+ try{await fileStore(h)}catch{}
+ await fromHandle(h,false);showFile()}
+async function readExcel(){
+ if(fileBusy)return;fileBusy=true;
+ try{
+  let h=null;try{h=await fileStore()}catch{}
+  if(!h)await pickExcel();
+  else if(await h.queryPermission({mode:'read'})==='granted'||await h.requestPermission({mode:'read'})==='granted')await fromHandle(h,false)
+ }catch(e){
+  if(e.name==='NotFoundError'){try{await fileStore(null)}catch{}showFile();alert('找不到原本的 Excel，可能已搬移或改名。請再按一次「讀取 Excel」重新選擇。')}
+  else alert('Excel 讀取失敗：'+(e.message||'請確認檔案已存檔。'))}
+ finally{fileBusy=false}}
+async function autoRead(){
+ if(fileBusy||!NAMES.size||document.hidden||document.querySelector('dialog[open]'))return;fileBusy=true;
+ try{let h=await fileStore();if(h&&await h.queryPermission({mode:'read'})==='granted')await fromHandle(h,true)}catch{}finally{fileBusy=false}}
+async function showFile(){let h=null;try{h=await fileStore()}catch{}$('fileInfo').textContent=h?h.name:'尚未選擇'}
+$('btnRead').onclick=readExcel;$('changeFile').onclick=async()=>{$('manage').close();try{await pickExcel()}catch(e){alert('Excel 讀取失敗：'+e.message)}};
+$('xlsx').onchange=async()=>{let f=$('xlsx').files[0];try{if(f)await loadExcel(f)}catch(e){alert('Excel 讀取失敗：'+e.message)}finally{$('xlsx').value=''}};
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',async e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(!f||!NAMES.size||document.querySelector('dialog[open]'))return;try{await loadExcel(f)}catch(x){alert('Excel 讀取失敗：'+x.message)}});
+window.addEventListener('focus',autoRead);document.addEventListener('visibilitychange',autoRead);
+
+render();showFile();autoRead();
 </script>
 </body>
 </html>
