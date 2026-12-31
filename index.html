@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com">
 <title>富占通訊處｜開門紅戰情室</title>
 <style>
 :root{--coral:#fe7a7b;--aqua:#66cccc;--mint:#99d8b9;--orange:#ff9966;--sun:#ffcc66;--ink:#333;--mute:#6b6462;--line:#f3e4e1;--soft:#fdf3f1;--danger:#b4383a;--good:#24764f;--num:"DIN Alternate","Bahnschrift","Arial",sans-serif}
@@ -22,6 +22,7 @@ button:disabled{opacity:.45;cursor:default}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.push{margin-left:auto}
 .bar-top{background:#fff;border-bottom:1px solid var(--line)}
 .bar-top .wrap{min-height:66px;padding:10px 0}.bar-top strong{font-size:20px}
+#sync{border:0;background:none;padding:4px 0;font-size:13px;font-weight:500;color:var(--mute)}#sync.bad{color:var(--danger);font-weight:600}.saving dialog button{pointer-events:none;opacity:.55}
 
 .hero{background:var(--coral)}
 .hero .wrap{padding:32px 0 34px}
@@ -95,6 +96,7 @@ textarea{width:100%;height:190px;white-space:pre;resize:vertical;margin:10px 0;f
 <body>
 <div class="bar-top"><div class="wrap row">
  <strong>富占通訊處　開門紅戰情室</strong>
+ <button id="sync" title="按一下重新讀取" hidden></button>
  <div class="row push acts">
   <select id="dates" aria-label="選擇紀錄日期"></select>
   <button id="btnAcc" class="a">受理業績</button>
@@ -105,7 +107,7 @@ textarea{width:100%;height:190px;white-space:pre;resize:vertical;margin:10px 0;f
   <button id="openManage">設定與備份</button><input type="file" id="xlsx" hidden accept=".xlsx">
  </div>
 </div></div>
-<section id="welcome" class="wrap" style="padding:80px 0;text-align:center" hidden><h1>富占開門紅</h1><form id="unlock" class="row" style="justify-content:center;margin:24px 0 10px"><input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入密碼" aria-label="密碼" required><button class="primary" id="unlockBtn">開啟</button></form><p id="unlockMsg" role="alert" style="color:var(--danger);min-height:24px"></p><button class="close muted" id="firstImport" style="font-size:13px;font-weight:400">匯入備份檔</button></section>
+<section id="welcome" class="wrap" style="padding:80px 0;text-align:center" hidden><h1>富占開門紅</h1><form id="unlock" class="row" style="justify-content:center;margin:24px 0 10px"><input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入密碼" aria-label="密碼" required><button class="primary" id="unlockBtn">開啟</button></form><p id="unlockMsg" role="alert" style="color:var(--danger);min-height:24px"></p></section>
 <section class="hero"><div class="wrap" id="hero"></div></section>
 <main class="wrap board"><table><thead><tr><th rowspan="2">姓名</th><th colspan="2" class="g">受理</th><th colspan="2" class="g w">上傳未受理</th><th rowspan="2" class="m">達成</th><th rowspan="2">還差</th><th rowspan="2">去年</th><th rowspan="2">TEAM</th></tr><tr><th class="s">件數</th><th class="s">FYC</th><th class="s w">件數</th><th class="s w">FYC</th></tr></thead><tbody id="body"></tbody></table></main>
 <main class="wrap" id="mix" style="padding-bottom:22px" hidden></main>
@@ -142,7 +144,7 @@ textarea{width:100%;height:190px;white-space:pre;resize:vertical;margin:10px 0;f
  <h3>去年參考值</h3><p id="baseInfo"></p>
  <p class="muted">要更換時，把「單位、姓名、職稱、工作月、核實」名單貼到「上傳未受理」即可，會自動辨識。</p>
  <h3>紀錄與備份</h3><p id="histInfo"></p>
- <p class="muted">清除瀏覽資料或換電腦前請先下載備份。備份含個人業績和遮蔽過的被保人姓名，請妥善保管。</p>
+ <p class="muted">進度存在共用存檔，換電腦不用重貼。備份含個人業績和遮蔽過的被保人姓名，請妥善保管。</p>
  <div class="row"><button id="backup">下載備份</button><button id="restoreBtn">匯入備份</button><input type="file" id="restore" hidden accept=".json"></div>
 </dialog>
 <div id="toast" role="status"></div>
@@ -182,6 +184,8 @@ const stamp=t=>{let d=new Date(t);return slash(iso(d))+' '+String(d.getHours()).
 const updated=()=>'更新時間 '+(S.rec.t?stamp(S.rec.t):'未記錄');
 const finite=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e13;
 
+const LOCKED={"n":600000,"salt":"HwiYnt8jMhHZF0e425AeQA==","iv":"VEXNUBX7x30Df1zi","data":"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"};
+
 /* ───── 儲存 ───── */
 function cleanMap(map){let out={};for(let [n,a] of Object.entries(map)){if(!NAMES.has(n)||!Array.isArray(a)||a.length!==2||!a.every(finite))throw Error('bad row');out[n]=a}return out}
 function cleanDays(obj){let out={};for(let [date,r] of Object.entries(obj)){
@@ -211,11 +215,65 @@ function cleanStore(x){
  return {v:3,acc,up,days,period:p&&p.confirmed?{start:p.start,end:p.end,confirmed:true}:null,last,via:cleanVia(x.via)}}
 /* 同一天以較新的為準 */
 const newer=(a,b)=>{let out={...a};for(let d in b)if(!out[d]||b[d].t>=out[d].t)out[d]=b[d];return out};
-function persist(next){try{localStorage.setItem(KEY,JSON.stringify(next));db=next;return true}catch{alert('儲存失敗，請確認瀏覽器允許儲存資料，且不是無痕視窗。');return false}}
+function store(next){try{localStorage.setItem(KEY,JSON.stringify(next));db=next;return true}catch{if(SYNC.url){db=next;return true}alert('儲存失敗，請確認瀏覽器允許儲存資料，且不是無痕視窗。');return false}}
 let db;
+
+/* ───── 共用進度 ─────
+   所有人讀寫同一份雲端存檔。資料先用密碼加密才送出，存檔端看不到內容。
+   url 留空時，資料只存在各自的瀏覽器 */
+const SYNC={url:'https://script.google.com/macros/s/AKfycbxkLGtUUwJ__hu8Znqqfa3RxE1EkGF0UbapcZ_27-a-eS_sLjn2-clHOuA3Me7houScIg/exec',unit:'567',salt:'567-kmh-share-2027'},ACCESS_KEY=KEY+'.access',BEFORE_KEY=KEY+'.before-share';
+let access=null,rev='',cloudEmpty=false,saving=false,turn=0,lastSync=0;
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const pipe=async(u,s)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer());
+/* 打開網頁要用的鑰匙：前半加密資料，後半是存取雲端的通行碼 */
+async function makeAccess(pass){
+ let base=await crypto.subtle.importKey('raw',pass,'PBKDF2',false,['deriveBits']),bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(SYNC.salt),iterations:LOCKED.n},base,512));
+ return {tag:LOCKED.iv,key:b64(bits.subarray(0,32)),token:b64(bits.subarray(32))}}
+const aes=use=>crypto.subtle.importKey('raw',unb64(access.key),'AES-GCM',false,[use]);
+async function seal(x){let iv=crypto.getRandomValues(new Uint8Array(12)),z=await pipe(new TextEncoder().encode(JSON.stringify(x)),new CompressionStream('gzip')),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes('encrypt'),z)),out=new Uint8Array(12+c.length);out.set(iv);out.set(c,12);return b64(out)}
+async function unseal(t){let u=unb64(t),z=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},await aes('decrypt'),u.subarray(12)));return JSON.parse(new TextDecoder().decode(await pipe(z,new DecompressionStream('gzip'))))}
+async function call(op,more){
+ let stop=new AbortController(),timer=setTimeout(()=>stop.abort(),30000);
+ try{let r=await fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',body:JSON.stringify({op,unit:SYNC.unit,token:access.token,...more}),signal:stop.signal}),j=await r.json();if(!j.ok&&!j.conflict)throw Error(j.error||'cloud');return j}finally{clearTimeout(timer)}}
+/* 換成雲端那一份 */
+async function adopt(j){
+ cloudEmpty=!j.data;rev=j.rev||'';if(!j.data)return;
+ let next=cleanStore(await unseal(j.data));next.period??=DEFAULT_PERIOD;next.last??=db.last;
+ /* 第一次改用共用進度時，這台原本的資料另外留一份 */
+ try{if(!localStorage.getItem(BEFORE_KEY)&&(Object.keys(db.acc).length||Object.keys(db.up).length))localStorage.setItem(BEFORE_KEY,JSON.stringify({...db,roster}));else if(!localStorage.getItem(BEFORE_KEY))localStorage.setItem(BEFORE_KEY,'-')}catch{}
+ let latest=!selected||selected===viewDates()[0];store(next);if(latest)selected=''}
+function status(text,bad){let e=$('sync');e.hidden=!SYNC.url||!access;e.textContent=text;e.className=bad?'bad':''}
+const clock=()=>new Date().toTimeString().slice(0,5);
+function synced(){lastSync=Date.now();status(cloudEmpty?'共用進度還沒有資料，按這裡用這台的資料開始':'共用進度　'+clock()+' 已同步',cloudEmpty)}
+async function pull(){
+ if(!SYNC.url||!access||saving)return;let me=++turn;if(!lastSync)status('讀取共用進度…');
+ try{let j=await call('get',{rev});if(me!==turn)return;
+  if(!j.same){await adopt(j);if(me!==turn)return;render()}synced()}
+ catch(e){if(me===turn)status('讀不到共用進度，目前顯示的可能不是最新，按這裡重試',true)}}
+/* 儲存：change 套用在最新的一份上；中途有人先存，就換成那一份再套用一次 */
+async function persist(change){
+ if(!SYNC.url)try{return store(change(db))}catch(e){if(e.stale)return false;throw e}
+ if(saving||!access)return false;
+ saving=true;turn++;document.body.classList.add('saving');status('儲存中…');
+ try{
+  for(let i=0;i<6;i++){let next=change(db),j=await call('put',{rev,data:await seal(next)});if(j.ok){rev=j.rev;cloudEmpty=false;store(next);synced();return true}await adopt(j)}
+  throw Error('busy')
+ }catch(e){
+  if(e.stale){synced();render();alert('這一天剛剛有人更新過，已換成最新內容，請確認後再存一次。')}
+  else{status('剛才沒有存成功，按這裡重新讀取',true);alert('沒有存進共用進度，請確認網路後再存一次。')}
+  return false
+ }finally{saving=false;document.body.classList.remove('saving')}}
+$('sync').onclick=async()=>{
+ if(!cloudEmpty)return pull();
+ if(confirm('用這台目前的資料當作共用進度？\n受理 '+Object.keys(db.acc).length+' 天，未受理 '+Object.keys(db.up).length+' 次。之後所有人都會看到這一份。')&&await persist(d=>d)){render();toast('已開始共用')}};
+/* 有開視窗時先不換資料，避免貼到一半被蓋掉 */
+const refresh=()=>{if(!document.hidden&&!document.querySelector('dialog[open]')&&Date.now()-lastSync>15000)pull()};
+document.addEventListener('visibilitychange',refresh);addEventListener('focus',refresh);addEventListener('online',refresh);setInterval(refresh,120000);
+
 (function load(){
  let stored=null,old={};
  try{let r=localStorage.getItem(ROSTER_KEY);if(r)setRoster(JSON.parse(r))}catch{}
+ try{let a=JSON.parse(localStorage.getItem(ACCESS_KEY));if(a?.tag===LOCKED.iv&&a.key&&a.token)access=a}catch{}
  try{stored=localStorage.getItem(KEY)}catch{}
  if(stored){try{db=cleanStore(JSON.parse(stored));db.period??=DEFAULT_PERIOD;db.last??=LAST_YEAR;return}catch{alert('已存資料無法讀取，先顯示內建資料。請匯入備份。')}}
  else try{old=cleanDays(JSON.parse(localStorage.getItem(OLD_KEY)||'{}'))}catch{}
@@ -255,7 +313,7 @@ const rocYear=()=>+S.end.slice(0,4)-1911;
 
 /* ───── 畫面 ───── */
 function render(){
- let ready=!!roster;for(let id of ['btnMix','btnAcc','btnUp','btnOutput','btnExcel'])$(id).disabled=!ready;$('hero').parentNode.hidden=document.querySelector('.board').hidden=!ready;$('welcome').hidden=ready;if(!ready)return;
+ let ready=!!access&&!!roster&&Object.keys(db.last).length>0;if(roster&&!ready&&!$('unlockMsg').textContent)$('unlockMsg').textContent='網頁有更新，請再輸入一次密碼。已貼上的資料都還在。';for(let id of ['btnMix','btnAcc','btnUp','btnOutput','btnExcel'])$(id).disabled=!ready;$('hero').parentNode.hidden=document.querySelector('.board').hidden=!ready;$('welcome').hidden=ready;if(!ready)return;
  let list=viewDates();if(!list.includes(selected))selected=list[0]||'';
  compute();
  $('dates').innerHTML=list.map(x=>'<option value="'+x+'">'+slash(x)+'</option>').join('')||'<option value="">尚無紀錄</option>';$('dates').value=selected;
@@ -408,10 +466,11 @@ $('calGrid').onclick=e=>{let b=e.target.closest('button');if(!b)return;calDay=b.
 $('calList').onclick=e=>{let b=e.target.closest('[data-i]');if(!b)return;let a=db.acc[calDay],r=a.r[+b.dataset.i];
  if(confirm('刪除 '+md(calDay)+' 的這一筆？\n'+[r[4],r[5]].filter(Boolean).join('／')+'　'+r[1]+'　FYC '+int(r[3])))saveDay(a.r.filter((_,i)=>i!==+b.dataset.i))};
 $('calRedo').onclick=()=>{pasting=true;drawCal()};$('calBack').onclick=()=>{pasting=false;drawCal()};
-$('calDel').onclick=()=>{if(confirm('刪除 '+md(calDay)+' 整天的受理資料？刪除後無法復原。'))saveDay([])};
-function saveDay(r){
- let acc={...db.acc};if(r.length)acc[calDay]={t:Date.now(),r};else delete acc[calDay];
- if(!persist({...db,acc}))return;pasting=false;pending=null;selected='';render();drawCal();toast(md(calDay)+(r.length?' 已儲存：'+rowsText(explode(r,db.via,calDay).rows):' 已沒有資料')+'，累計 '+fmt(S.q)+' 件　'+int(S.now)+' FYC')}
+$('calDel').onclick=()=>{if(confirm('刪除 '+md(calDay)+' 整天的受理資料？刪除後無法復原。'+(SYNC.url?'\n所有人看到的都會一起刪除。':'')))saveDay([])};
+async function saveDay(r){
+ let day=calDay,seen=db.acc[day]?.t??-1;
+ if(!await persist(d=>{if((d.acc[day]?.t??-1)!==seen)throw Object.assign(Error('stale'),{stale:true});let acc={...d.acc};if(r.length)acc[day]={t:Date.now(),r};else delete acc[day];return {...d,acc}})){if((db.acc[day]?.t??-1)!==seen){pasting=false;pending=null;drawCal()}return}
+ calDay=day;pasting=false;pending=null;selected='';render();drawCal();toast(md(calDay)+(r.length?' 已儲存：'+rowsText(explode(r,db.via,calDay).rows):' 已沒有資料')+'，累計 '+fmt(S.q)+' 件　'+int(S.now)+' FYC')}
 /* 同一件：險種相同、FYC 相近、業務員和被保人相符。舊資料沒有被保人時只比其他欄位 */
 function sameCase(a,b){let w=r=>[r[4],r[5]].filter(Boolean).sort().join('|');
  return a[1]===b[1]&&(b[0]?a[0]===b[0]&&w(a)===w(b)&&Math.abs(a[3]-b[3])<=.02*Math.abs(a[3]):[a[4],a[5]].includes(b[4])&&Math.abs(a[3]/(a[5]?2:1)-b[3])<=.02*Math.abs(b[3]))}
@@ -445,8 +504,8 @@ function drawUp(){
  $('upNow').innerHTML=k?'目前 '+rowsText(v.uc.map(x=>({q:x[3],fyc:x[5]})))+'<small>'+(db.up[k].t?stamp(db.up[k].t)+' 更新':slash(k))+'</small>':'還沒有資料';
  $('upList').innerHTML=k&&v.uc.length+v.got.length?'<table class="cases"><thead><tr><th>姓名</th><th>險種</th><th>件數</th><th>FYC</th><th></th></tr></thead><tbody>'+v.uc.map(x=>row(x,'')).join('')+v.got.map(x=>row(x,' class="off"')).join('')+'</tbody></table>':'';
  $('zeroU').hidden=!!k&&!db.up[k].r.length}
-function saveUp(rows,via={}){
- let k=clampDay(today());if(!persist({...db,up:{...db.up,[k]:{t:Date.now(),r:rows}},via:cleanVia({...db.via,...via})}))return;
+async function saveUp(rows,via={}){
+ let k=clampDay(today());if(!await persist(d=>({...d,up:{...d.up,[k]:{t:Date.now(),r:rows}},via:cleanVia({...d.via,...via})})))return;
  selected='';render();$('up').close();toast('未受理已更新：'+fmt(S.uq)+' 件　'+int(S.up)+' FYC'+(S.rec.got.length?'，'+S.rec.got.length+' 筆已受理不重複計':''))}
 function readU(auto){
  waiting=null;$('saveU').hidden=true;let text=$('rawU').value,out=[],add=(t,c='')=>out.push('<div class="'+c+'">'+t+'</div>'),show=()=>$('msgU').innerHTML=out.join('');
@@ -471,49 +530,41 @@ function takeLast(text){
  let lines=linesOf(text);if(!lines.some(([,t])=>lineKind(t)==='L'))return false;
  let r=readLast(lines,([,t])=>isLast(t)),v=Object.values(r.map);
  if(r.months.size>1||r.bad.length)alert(r.months.size>1?'去年名單含多個工作月，請只貼一個月。':'去年名單第 '+r.bad.slice(0,10).join('、')+' 行無法辨識，請確認 5 個欄位。');
- else if(confirm('更新去年核實：'+v.length+' 人，合計 '+int(sum(v,x=>x))+(r.gone.length?'\n不在名單，不計入：'+r.gone.join('、'):''))&&persist({...db,last:r.map})){document.querySelectorAll('dialog[open]').forEach(d=>d.close());render();toast('去年參考值已更新，合計 '+int(sum(v,x=>x)))}
+ else if(confirm('更新去年核實：'+v.length+' 人，合計 '+int(sum(v,x=>x))+(r.gone.length?'\n不在名單，不計入：'+r.gone.join('、'):'')))persist(d=>({...d,last:r.map})).then(ok=>{if(ok){document.querySelectorAll('dialog[open]').forEach(d=>d.close());render();toast('去年參考值已更新，合計 '+int(sum(v,x=>x)))}});
  return true}
 for(let [id,read] of [['rawA',readA],['rawU',readU]]){
  $(id).addEventListener('paste',e=>{let t=e.clipboardData.getData('text');if(!t.trim())return;e.preventDefault();$(id).value=t;read(true)});$(id).oninput=()=>read(false)}
 /* 沒開視窗時直接貼上：依內容開啟對應的視窗。受理要先確認日期 */
-document.addEventListener('paste',e=>{if(!roster||/INPUT|TEXTAREA/.test(e.target.tagName))return;let t=e.clipboardData.getData('text'),open=document.querySelector('dialog[open]');if(!t.trim()||open&&open.id!=='cal')return;e.preventDefault();
+document.addEventListener('paste',e=>{if(!access||!roster||!Object.keys(db.last).length||/INPUT|TEXTAREA/.test(e.target.tagName))return;let t=e.clipboardData.getData('text'),open=document.querySelector('dialog[open]');if(!t.trim()||open&&open.id!=='cal')return;e.preventDefault();
  if(open){if($('calPaste').hidden){pasting=true;drawCal()}$('rawA').value=t;return readA(true)}
  if(linesOf(t).some(([,x])=>lineKind(x)==='U'))openUp(t,true);else openCal('',t)});
 
 /* ───── 設定與備份 ───── */
 $('openManage').onclick=()=>$('manage').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('savePeriod').onclick=()=>{let start=$('pStart').value,end=$('pEnd').value;if(!validDay(start)||!validDay(end)||end<=start)return alert('截止日必須晚於開始日。');if(persist({...db,period:{start,end,confirmed:true}})){render();$('manage').close();toast('期間已設為 '+slash(start)+' 至 '+slash(end))}};
+$('savePeriod').onclick=async()=>{let start=$('pStart').value,end=$('pEnd').value;if(!validDay(start)||!validDay(end)||end<=start)return alert('截止日必須晚於開始日。');if(await persist(d=>({...d,period:{start,end,confirmed:true}}))){render();$('manage').close();toast('期間已設為 '+slash(start)+' 至 '+slash(end))}};
 function download(data,name,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 $('backup').onclick=()=>download(JSON.stringify({...db,roster}),'富占開門紅備份-'+today()+'.json','application/json');
-$('firstImport').onclick=$('restoreBtn').onclick=()=>$('restore').click();
+$('restoreBtn').onclick=()=>$('restore').click();
 $('restore').onchange=async()=>{
- let before=roster;
  try{
-  let raw=JSON.parse(await $('restore').files[0].text());
-  if(raw.roster)setRoster(raw.roster);else if(!roster)throw Error('no roster');
-  let x=cleanStore(raw),n=Object.keys(x.acc).length,first=!before;
-  if(!n&&!Object.keys(x.up).length&&!raw.roster)throw Error('empty');
-  if(!first&&!confirm('匯入 '+n+' 天受理紀錄，相同日期以較新的為準'+(raw.roster?'，名單也會更新':'')+'。確認？')){setRoster(before);return}
-  /* 名單變動時，去掉不在新名單的舊紀錄 */
-  let keep=Object.fromEntries(Object.entries(db.days).map(([d,r])=>[d,Object.fromEntries(Object.entries(r).map(([f,v])=>[f,f==='m'||f==='u'?Object.fromEntries(Object.entries(v).filter(([k])=>NAMES.has(k))):f==='c'||f==='uc'||f==='got'?v.filter(x=>NAMES.has(x[1])):v]))]));
-  /* 內建或舊資料沒有更新時間，不蓋掉已貼上的報表 */
-  for(let d in x.days)if(!x.days[d].t&&keep[d]?.t)delete x.days[d];
-  localStorage.setItem(ROSTER_KEY,JSON.stringify(roster));
-  if(persist({v:3,acc:newer(db.acc,x.acc),up:newer(db.up,x.up),days:{...keep,...x.days},period:x.period||db.period,last:x.last||db.last,via:{...db.via,...x.via}})){selected='';render();if($('manage').open)$('manage').close();toast('資料已匯入')}
- }catch{if(before)setRoster(before);alert(before?'資料檔格式錯誤，請選擇由戰情室下載的 JSON。':'請選擇名單資料檔（JSON）。')}finally{$('restore').value=''}};
+  let x=cleanStore(JSON.parse(await $('restore').files[0].text())),n=Object.keys(x.acc).length;
+  if(!n&&!Object.keys(x.up).length)throw Error('empty');
+  if(!confirm('匯入 '+n+' 天受理紀錄，相同日期以較新的為準。確認？'))return;
+  if(await persist(d=>({v:3,acc:newer(d.acc,x.acc),up:newer(d.up,x.up),days:{...x.days,...d.days},period:x.period||d.period,last:x.last&&Object.keys(x.last).length?x.last:d.last,via:{...d.via,...x.via}}))){selected='';render();$('manage').close();toast('資料已匯入')}
+ }catch{alert('資料檔格式錯誤，請選擇由戰情室下載的備份檔。')}finally{$('restore').value=''}};
 /* 名單以 AES-GCM 加密內建，密碼不在程式內。解開後存在這個瀏覽器，之後不用再輸入 */
-const LOCKED={"n":600000,"salt":"LBcxjI+k35Z14crxlbLaXg==","iv":"XjaqfqdA5BFC9wcJ","data":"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"};
 $('unlock').onsubmit=async e=>{e.preventDefault();$('unlockMsg').textContent='';$('unlockBtn').disabled=true;
  try{
-  let raw;
+  let raw,pass;
   try{
-   let bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),pass=new TextEncoder().encode($('code').value.toLowerCase().replace(/[^a-z0-9]/g,''));
+   let bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));pass=new TextEncoder().encode($('code').value.toLowerCase().replace(/[^a-z0-9]/g,''));
    let base=await crypto.subtle.importKey('raw',pass,'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes(LOCKED.salt),iterations:LOCKED.n},base,{name:'AES-GCM',length:256},false,['decrypt']);
    raw=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(LOCKED.iv)},key,bytes(LOCKED.data))))
   }catch{$('unlockMsg').textContent='密碼不對，請再試一次。';return}
-  setRoster(raw.roster);let x=cleanStore(raw);localStorage.setItem(ROSTER_KEY,JSON.stringify(roster));
-  if(persist({v:3,acc:newer(x.acc,db.acc),up:newer(x.up,db.up),days:{...x.days,...db.days},period:x.period||db.period,last:x.last||db.last,via:{...db.via,...x.via}})){$('code').value='';selected='';render()}
+  setRoster(raw.roster);let x=cleanStore(raw),a=await makeAccess(pass);
+  try{localStorage.setItem(ROSTER_KEY,JSON.stringify(roster));localStorage.setItem(ACCESS_KEY,JSON.stringify(a))}catch(e){if(!SYNC.url)throw e}
+  if(store({v:3,acc:newer(x.acc,db.acc),up:newer(x.up,db.up),days:{...x.days,...db.days},period:x.period||db.period,last:x.last||db.last,via:{...db.via,...x.via}})){access=a;$('code').value='';$('unlockMsg').textContent='';selected='';render();pull()}
  }catch{alert('無法儲存資料，請確認不是無痕視窗。')}finally{$('unlockBtn').disabled=false}};
 $('dates').onchange=()=>{selected=$('dates').value;render()};
 
@@ -659,7 +710,7 @@ $('xlsx').onchange=async()=>{let f=$('xlsx').files[0];$('xlsx').value='';if(!f)r
  try{if(f.size>3e7)throw Error('檔案太大，請確認選到的是業績報表。');let t=(await readXlsx(f))[fileFor];if(!t)throw Error('這個檔案沒有'+(fileFor==='A'?'受理報表':'上傳未受理')+'的資料。');$('raw'+fileFor).value=t;fileFor==='A'?readA(true):readU(true)}catch(e){alert('Excel 讀取失敗：'+e.message)}};
 document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
 
-render();
+render();if(access)pull();
 </script>
 </body>
 </html>
